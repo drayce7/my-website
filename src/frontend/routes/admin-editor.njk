@@ -3,6 +3,7 @@ title: "Master Editor"
 permalink: "/admin-editor/"
 layout: false
 ---
+{% raw %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -47,7 +48,10 @@ layout: false
         .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #374151; padding-bottom: 15px; flex-wrap: wrap; gap: 10px; }
         .header h1 { color: #f3f4f6; font-size: 24px; }
         .header-actions { display: flex; gap: 10px; align-items: center; }
+        .btn-nav { background: #10b981; color: white; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 13px; transition: 0.2s; }
+        .btn-nav:hover { background: #059669; }
         .btn-logout { background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        
         h2 { color: #60a5fa; margin-bottom: 10px; font-size: 20px; }
         .section-help { color: #9ca3af; font-size: 13px; margin-bottom: 20px; line-height: 1.5; }
         .card { background: #1f2937; padding: 25px; border-radius: 12px; margin-bottom: 25px; border: 1px solid #374151; }
@@ -91,6 +95,7 @@ layout: false
         <div class="header">
             <h1>⚙️ Master Editor</h1>
             <div class="header-actions">
+                <a href="/my-website/nadmin/" class="btn-nav" target="_blank">Go to Feed Admin ↗</a>
                 <a href="/my-website/artists/" target="_blank" style="color:#60a5fa; text-decoration:none; font-size:14px;">View Directory ↗</a>
                 <button class="btn-logout" onclick="logout()">Logout</button>
             </div>
@@ -597,3 +602,4 @@ layout: false
 </script>
 </body>
 </html>
+{% endraw %}

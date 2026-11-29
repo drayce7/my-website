@@ -24,6 +24,11 @@ layout: false
         .container { width: 100%; max-width: 1000px; }
         .card { background: #111827; padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #374151; }
         
+        .top-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .top-nav h1 { color: #e2e8f0; margin: 0; }
+        .btn-nav { background: #10b981; color: white; text-decoration: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        .btn-nav:hover { background: #059669; }
+
         details { background: #1f2937; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #374151; }
         summary { cursor: pointer; font-weight: bold; font-size: 16px; color: #60a5fa; outline: none; display: flex; justify-content: space-between; align-items: center; padding: 5px; }
         summary:hover { color: #93c5fd; }
@@ -38,6 +43,7 @@ layout: false
         .btn-save { background: #10b981; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 10px; }
         .btn-add { background: #3b82f6; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 15px; }
         .btn-del { background: #ef4444; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; z-index: 10; position: relative; }
+        .btn-slot { background: #8b5cf6; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; margin-bottom: 15px; font-size: 12px; }
         .toast { position: fixed; bottom: 20px; right: 20px; background: #10b981; padding: 15px; border-radius: 8px; display: none; color: white; font-weight: bold; z-index: 1000; }
         
         .checkbox-group { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
@@ -49,7 +55,10 @@ layout: false
 </head>
 <body>
     <div class="container">
-        <h1 style="color:#e2e8f0; margin-bottom:20px;">⚙️ Feed Master Admin</h1>
+        <div class="top-nav">
+            <h1>⚙️ Feed Master Admin</h1>
+            <a href="/my-website/admin-editor/" class="btn-nav">Go to Master Editor (Artists & Fans) ↗</a>
+        </div>
         
         <div class="card">
             <h2>Global Splash Settings</h2>
@@ -66,7 +75,6 @@ layout: false
             <div id="matchupList"></div>
         </div>
 
-        <!-- TAP LEADERBOARD -->
         <div class="card">
             <h2>🏆 Tap Leaderboard (Top 20)</h2>
             <div id="leaderboardList" style="margin-top:15px;">Loading...</div>
@@ -116,6 +124,7 @@ layout: false
             pool2HTML += `<input type="text" id="p2-${id}-${i}" value="${data.rightPool && data.rightPool[i] ? data.rightPool[i] : ''}" placeholder="Img ${i+1}">`;
         }
 
+        // Render existing comments
         let commentsHTML = '';
         if(data.comments) {
             data.comments.forEach((c, i) => {
@@ -126,14 +135,11 @@ layout: false
             });
         }
 
-        // 15 Empty Slots
-        let newFieldsHTML = '';
-        for(let j=0; j<15; j++) {
-            newFieldsHTML += `<div style="display:flex; gap:5px; margin-bottom:5px;">
-                <input type="text" id="new-cu-${id}-${j}" placeholder="New User" style="width:30%;">
-                <input type="text" id="new-ct-${id}-${j}" placeholder="New Message" style="width:70%;">
-            </div>`;
-        }
+        // Dynamic container for new comments
+        let newFieldsHTML = `
+            <div id="new-comments-container-${id}"></div>
+            <button class="btn-slot" onclick="addNewCommentSlot('${id}')">+ Add Message Slot</button>
+        `;
 
         const div = document.createElement('details');
         div.innerHTML = `
@@ -172,13 +178,26 @@ layout: false
             <div class="input-group" style="margin-top:15px;">
                 <label>Existing Ticker Messages</label>
                 ${commentsHTML || '<p style="color:#6b7280; font-size:12px;">No comments yet.</p>'}
-                <label style="margin-top:15px; color:#10b981;">Add New Messages (15 available)</label>
+                <label style="margin-top:15px; color:#10b981;">Add New Messages</label>
                 ${newFieldsHTML}
             </div>
 
             <button class="btn-save" onclick="saveMatchup('${id}')">Save Matchup</button>
         `;
         list.appendChild(div);
+    }
+
+    // --- NEW: Infinite Comment Slots ---
+    function addNewCommentSlot(id) {
+        const container = document.getElementById(`new-comments-container-${id}`);
+        const row = document.createElement('div');
+        row.className = 'new-comment-row';
+        row.style = 'display:flex; gap:5px; margin-bottom:5px;';
+        row.innerHTML = `
+            <input type="text" class="new-cu" placeholder="New User" style="width:30%;">
+            <input type="text" class="new-ct" placeholder="New Message" style="width:70%;">
+        `;
+        container.appendChild(row);
     }
 
     async function addNewMatchup() {
@@ -196,6 +215,8 @@ layout: false
         }
 
         let updatedComments = [];
+        
+        // 1. Existing Comments
         let i = 0;
         while(document.getElementById(`c-user-${id}-${i}`)) {
             let u = document.getElementById(`c-user-${id}-${i}`).value;
@@ -204,13 +225,13 @@ layout: false
             i++;
         }
         
-        let j = 0;
-        while(document.getElementById(`new-cu-${id}-${j}`)) {
-            let nu = document.getElementById(`new-cu-${id}-${j}`).value;
-            let nt = document.getElementById(`new-ct-${id}-${j}`).value;
+        // 2. New Comments (Infinite)
+        const newRows = document.querySelectorAll(`#new-comments-container-${id} .new-comment-row`);
+        newRows.forEach(row => {
+            let nu = row.querySelector('.new-cu').value;
+            let nt = row.querySelector('.new-ct').value;
             if(nu && nt) updatedComments.push({ user: nu, text: nt });
-            j++;
-        }
+        });
 
         await window.setDoc(window.doc(window.db, "matchups", id), {
             leftName: document.getElementById(`ln-${id}`).value,
@@ -236,11 +257,9 @@ layout: false
         loadMatchups();
     }
 
-    // --- LEADERBOARD LOGIC ---
     async function loadLeaderboard() {
         const list = document.getElementById('leaderboardList');
         try {
-            // Query the 'taps' collection, ordered by total taps descending
             const q = window.query(window.collection(window.db, "taps"), window.orderBy("totalTaps", "desc"), window.limit(20));
             const snapshot = await window.getDocs(q);
             list.innerHTML = '';
@@ -261,7 +280,6 @@ layout: false
                 list.appendChild(div);
             });
         } catch(e) {
-            console.log(e);
             list.innerHTML = '<p style="color:#ef4444;">Failed to load leaderboard.</p>';
         }
     }
