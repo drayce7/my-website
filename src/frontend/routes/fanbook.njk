@@ -399,10 +399,13 @@ layout: false
                 ? `background-image:url('${fan.photoUrl}'); border-color:${fan.ringColor || '#d4c4a8'};`
                 : `background:${fan.bgColor || '#ffb3ba'}; border-color:${fan.ringColor || '#d4c4a8'};`;
 
+            // Hide secImg and show ****** on the card
+            const maskedSecImg = fan.secImg ? '******' : '';
+
             card.innerHTML = `
                 <div class="fan-avatar" style="${avatarStyle}">${!fan.photoUrl ? initial : ''}</div>
                 <div class="fan-email">${fan.email}</div>
-                <div class="sec-img">${fan.secImg || ''}</div>
+                <div class="sec-img">${maskedSecImg}</div>
             `;
             fanGrid.appendChild(card);
 
@@ -456,6 +459,7 @@ layout: false
 
             const usernameHTML = fan.username ? `<div class="focus-username">${fan.username}</div>` : '';
             
+            // Reveal actual secImg here
             card.innerHTML = `
                 <div class="focus-avatar" style="${avatarStyle}">${!fan.photoUrl ? initial : ''}</div>
                 ${usernameHTML}
