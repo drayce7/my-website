@@ -30,7 +30,7 @@ layout: false
         
         .input-group { margin-bottom: 10px; margin-top: 10px; }
         .input-group label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 5px; font-weight: bold; text-transform: uppercase; }
-        input, textarea { width: 100%; padding: 10px; background: #111827; border: 1px solid #374151; border-radius: 6px; color: white; margin-bottom: 5px; font-family: inherit; }
+        input { width: 100%; padding: 10px; background: #111827; border: 1px solid #374151; border-radius: 6px; color: white; margin-bottom: 5px; font-family: inherit; }
         .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
         .grid-10 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
         .grid-10 input { font-size: 11px; padding: 5px; }
@@ -60,7 +60,6 @@ layout: false
 
         <div class="card">
             <h2>VS Matchups</h2>
-            <p style="color:#9ca3af; font-size:13px; margin-bottom:15px;">Click a matchup below to expand and edit its content.</p>
             <button class="btn-add" onclick="addNewMatchup()">+ Create New Matchup</button>
             <div id="matchupList"></div>
         </div>
@@ -68,7 +67,6 @@ layout: false
     <div class="toast" id="toast">Saved!</div>
 
 <script>
-    let currentMatchups = [];
     function showToast() { const t = document.getElementById('toast'); t.style.display='block'; setTimeout(()=>t.style.display='none', 2000); }
 
     window.addEventListener('firebaseLoaded', async () => {
@@ -93,11 +91,9 @@ layout: false
         list.innerHTML = 'Loading...';
         const snapshot = await window.getDocs(window.collection(window.db, "matchups"));
         list.innerHTML = '';
-        currentMatchups = [];
         
         snapshot.forEach(docSnap => {
             const data = docSnap.data();
-            currentMatchups.push({ id: docSnap.id, ...data });
             renderMatchup(docSnap.id, data);
         });
     }
@@ -111,6 +107,7 @@ layout: false
             pool2HTML += `<input type="text" id="p2-${id}-${i}" value="${data.rightPool && data.rightPool[i] ? data.rightPool[i] : ''}" placeholder="Img ${i+1}">`;
         }
 
+        // Render existing comments
         let commentsHTML = '';
         if(data.comments) {
             data.comments.forEach((c, i) => {
@@ -119,6 +116,15 @@ layout: false
                     <input type="text" id="c-text-${id}-${i}" value="${c.text}" placeholder="Comment" style="width:70%;">
                 </div>`;
             });
+        }
+
+        // Render 5 empty slots for new comments
+        let newFieldsHTML = '';
+        for(let j=0; j<5; j++) {
+            newFieldsHTML += `<div style="display:flex; gap:5px; margin-bottom:5px;">
+                <input type="text" id="new-cu-${id}-${j}" placeholder="New User" style="width:30%;">
+                <input type="text" id="new-ct-${id}-${j}" placeholder="New Message" style="width:70%;">
+            </div>`;
         }
 
         const div = document.createElement('details');
@@ -142,11 +148,11 @@ layout: false
                     <div class="input-group"><label>Name</label><input type="text" id="rn-${id}" value="${data.rightName||''}"></div>
                     <div class="checkbox-group">
                         <input type="checkbox" id="lock-${id}" ${data.isLocked?'checked':''}>
-                        <label style="color:#ef4444;">Lock Right Side (Shows Gate)</label>
+                        <label style="color:#ef4444;">Lock Right Side</label>
                     </div>
                     <div class="checkbox-group">
                         <input type="checkbox" id="verify-${id}" ${data.rightVerified?'checked':''}>
-                        <label style="color:#60a5fa;">Right Side Verified (Blue Tick)</label>
+                        <label style="color:#60a5fa;">Verified (Blue Tick)</label>
                     </div>
                     <div class="input-group" style="margin-top:15px;"><label>Main Image</label><input type="text" id="ri-${id}" value="${data.rightImg||''}"></div>
                     <div class="input-group"><label>Target Number</label><input type="number" id="rt-${id}" value="${data.rightTarget||50000}"></div>
@@ -156,15 +162,13 @@ layout: false
             </div>
 
             <div class="input-group" style="margin-top:15px;">
-                <label>Ticker Messages for this Matchup</label>
-                ${commentsHTML || '<p style="color:#6b7280; font-size:12px;">No comments yet. Add below.</p>'}
-                <div style="display:flex; gap:5px; margin-top:10px;">
-                    <input type="text" id="new-cu-${id}" placeholder="User" style="width:30%;">
-                    <input type="text" id="new-ct-${id}" placeholder="Message" style="width:70%;">
-                </div>
+                <label>Existing Ticker Messages</label>
+                ${commentsHTML || '<p style="color:#6b7280; font-size:12px;">No comments yet.</p>'}
+                <label style="margin-top:15px; color:#10b981;">Add New Messages</label>
+                ${newFieldsHTML}
             </div>
 
-            <button class="btn-save" onclick="saveMatchup('${id}')">Save This Matchup</button>
+            <button class="btn-save" onclick="saveMatchup('${id}')">Save Matchup</button>
         `;
         list.appendChild(div);
     }
@@ -183,6 +187,7 @@ layout: false
             rp.push(document.getElementById(`p2-${id}-${i}`).value);
         }
 
+        // 1. Gather existing comments
         let updatedComments = [];
         let i = 0;
         while(document.getElementById(`c-user-${id}-${i}`)) {
@@ -192,9 +197,14 @@ layout: false
             i++;
         }
         
-        let newU = document.getElementById(`new-cu-${id}`).value;
-        let newT = document.getElementById(`new-ct-${id}`).value;
-        if(newU && newT) updatedComments.push({ user: newU, text: newT });
+        // 2. Gather new comments
+        let j = 0;
+        while(document.getElementById(`new-cu-${id}-${j}`)) {
+            let nu = document.getElementById(`new-cu-${id}-${j}`).value;
+            let nt = document.getElementById(`new-ct-${id}-${j}`).value;
+            if(nu && nt) updatedComments.push({ user: nu, text: nt });
+            j++;
+        }
 
         await window.setDoc(window.doc(window.db, "matchups", id), {
             leftName: document.getElementById(`ln-${id}`).value,
@@ -210,7 +220,7 @@ layout: false
             comments: updatedComments
         });
         showToast();
-        loadMatchups(); 
+        loadMatchups(); // Reload to refresh the UI
     }
 
     async function deleteMatchup(e, id) {
