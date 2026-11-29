@@ -12,10 +12,10 @@ layout: false
     <title>Feed Admin</title>
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-      import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+      import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
       const firebaseConfig = { apiKey: "AIzaSyBEqRVYykZiYnH6R1FdZDQ5XtkCRb5EsIw", authDomain: "clbomb.firebaseapp.com", projectId: "clbomb", storageBucket: "clbomb.firebasestorage.app", messagingSenderId: "515939060816", appId: "1:515939060816:web:8a68d9d5f40b02c9029555" };
       const app = initializeApp(firebaseConfig); const db = getFirestore(app);
-      window.db = db; window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc; window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc;
+      window.db = db; window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc; window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc; window.query = query; window.orderBy = orderBy; window.limit = limit;
       window.firebaseReady = true; window.dispatchEvent(new Event('firebaseLoaded'));
     </script>
     <style>
@@ -43,6 +43,8 @@ layout: false
         .checkbox-group { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
         .checkbox-group input { width: 20px; height: 20px; margin: 0; }
         .checkbox-group label { margin: 0; color: #ef4444; }
+        
+        .leaderboard-item { display: flex; justify-content: space-between; padding: 10px; background: #1f2937; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid #3b82f6; }
     </style>
 </head>
 <body>
@@ -63,6 +65,12 @@ layout: false
             <button class="btn-add" onclick="addNewMatchup()">+ Create New Matchup</button>
             <div id="matchupList"></div>
         </div>
+
+        <!-- TAP LEADERBOARD -->
+        <div class="card">
+            <h2>🏆 Tap Leaderboard (Top 20)</h2>
+            <div id="leaderboardList" style="margin-top:15px;">Loading...</div>
+        </div>
     </div>
     <div class="toast" id="toast">Saved!</div>
 
@@ -76,6 +84,7 @@ layout: false
             document.getElementById('splashPowered').value = snap.data().poweredBy || "";
         }
         loadMatchups();
+        loadLeaderboard();
     });
 
     async function saveGlobal() {
@@ -107,7 +116,6 @@ layout: false
             pool2HTML += `<input type="text" id="p2-${id}-${i}" value="${data.rightPool && data.rightPool[i] ? data.rightPool[i] : ''}" placeholder="Img ${i+1}">`;
         }
 
-        // Render existing comments
         let commentsHTML = '';
         if(data.comments) {
             data.comments.forEach((c, i) => {
@@ -118,9 +126,9 @@ layout: false
             });
         }
 
-        // Render 5 empty slots for new comments
+        // 15 Empty Slots
         let newFieldsHTML = '';
-        for(let j=0; j<5; j++) {
+        for(let j=0; j<15; j++) {
             newFieldsHTML += `<div style="display:flex; gap:5px; margin-bottom:5px;">
                 <input type="text" id="new-cu-${id}-${j}" placeholder="New User" style="width:30%;">
                 <input type="text" id="new-ct-${id}-${j}" placeholder="New Message" style="width:70%;">
@@ -164,7 +172,7 @@ layout: false
             <div class="input-group" style="margin-top:15px;">
                 <label>Existing Ticker Messages</label>
                 ${commentsHTML || '<p style="color:#6b7280; font-size:12px;">No comments yet.</p>'}
-                <label style="margin-top:15px; color:#10b981;">Add New Messages</label>
+                <label style="margin-top:15px; color:#10b981;">Add New Messages (15 available)</label>
                 ${newFieldsHTML}
             </div>
 
@@ -187,7 +195,6 @@ layout: false
             rp.push(document.getElementById(`p2-${id}-${i}`).value);
         }
 
-        // 1. Gather existing comments
         let updatedComments = [];
         let i = 0;
         while(document.getElementById(`c-user-${id}-${i}`)) {
@@ -197,7 +204,6 @@ layout: false
             i++;
         }
         
-        // 2. Gather new comments
         let j = 0;
         while(document.getElementById(`new-cu-${id}-${j}`)) {
             let nu = document.getElementById(`new-cu-${id}-${j}`).value;
@@ -220,7 +226,7 @@ layout: false
             comments: updatedComments
         });
         showToast();
-        loadMatchups(); // Reload to refresh the UI
+        loadMatchups();
     }
 
     async function deleteMatchup(e, id) {
@@ -229,7 +235,37 @@ layout: false
         await window.deleteDoc(window.doc(window.db, "matchups", id));
         loadMatchups();
     }
+
+    // --- LEADERBOARD LOGIC ---
+    async function loadLeaderboard() {
+        const list = document.getElementById('leaderboardList');
+        try {
+            // Query the 'taps' collection, ordered by total taps descending
+            const q = window.query(window.collection(window.db, "taps"), window.orderBy("totalTaps", "desc"), window.limit(20));
+            const snapshot = await window.getDocs(q);
+            list.innerHTML = '';
+            
+            if (snapshot.empty) {
+                list.innerHTML = '<p style="color:#6b7280;">No taps recorded yet.</p>';
+                return;
+            }
+
+            snapshot.forEach(docSnap => {
+                const data = docSnap.data();
+                const div = document.createElement('div');
+                div.className = 'leaderboard-item';
+                div.innerHTML = `
+                    <span style="font-weight:bold; color:#e2e8f0;">${docSnap.id}</span>
+                    <span style="color:#10b981; font-weight:bold;">${data.totalTaps} Taps</span>
+                `;
+                list.appendChild(div);
+            });
+        } catch(e) {
+            console.log(e);
+            list.innerHTML = '<p style="color:#ef4444;">Failed to load leaderboard.</p>';
+        }
+    }
 </script>
 </body>
 </html>
-{% endraw %} 
+{% endraw %}
