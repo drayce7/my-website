@@ -143,6 +143,7 @@ layout: false
     if (!slug) { window.location.href = '/my-website/nselect/'; }
 
     const username = sessionStorage.getItem('loggedInFan') || 'Anonymous';
+    const defaultImg = 'https://i.postimg.cc/k47Z4Y3F/pexels-photo-220453.jpg'; // Fallback image
 
     let gCount1 = 5000, gCount2 = 5000;
     let uCount1 = parseInt(localStorage.getItem('uCount1_' + slug)) || 0;
@@ -162,18 +163,23 @@ layout: false
         if(snap.exists()) {
             const d = snap.data();
             
-            if(d.leftImg) document.getElementById('card-1').style.backgroundImage = `url('${d.leftImg}')`;
-            if(d.rightImg) document.getElementById('card-2').style.backgroundImage = `url('${d.rightImg}')`;
+            // FIX: Bulletproof image loading
+            let finalLeftImg = (d.leftImg && d.leftImg.trim() !== '') ? d.leftImg.trim() : defaultImg;
+            let finalRightImg = (d.rightImg && d.rightImg.trim() !== '') ? d.rightImg.trim() : defaultImg;
             
-            leftPool = (d.leftPool || []).filter(url => url && url.trim() !== '');
-            if (leftPool.length === 0) leftPool = [d.leftImg];
+            document.getElementById('card-1').style.backgroundImage = `url('${finalLeftImg}')`;
+            document.getElementById('card-2').style.backgroundImage = `url('${finalRightImg}')`;
+            
+            leftPool = (d.leftPool || []).map(url => url.trim()).filter(url => url !== '');
+            if (leftPool.length === 0) leftPool = [finalLeftImg];
 
-            rightPool = (d.rightPool || []).filter(url => url && url.trim() !== '');
-            if (rightPool.length === 0) rightPool = [d.rightImg];
+            rightPool = (d.rightPool || []).map(url => url.trim()).filter(url => url !== '');
+            if (rightPool.length === 0) rightPool = [finalRightImg];
 
             if(d.leftTarget) document.getElementById('target-1').innerText = parseInt(d.leftTarget).toLocaleString();
             if(d.rightTarget) document.getElementById('target-2').innerText = parseInt(d.rightTarget).toLocaleString();
 
+            // FIX: Universal Catch-up
             gCount1 = d.globalCount1 || 5000;
             gCount2 = d.globalCount2 || 5000;
             
@@ -188,10 +194,18 @@ layout: false
             document.getElementById('count-1').innerText = gCount1.toLocaleString();
             document.getElementById('count-2').innerText = gCount2.toLocaleString();
 
+            // FIX: Immediately save the catch-up to DB so a refresh doesn't lose it
+            await window.updateDoc(window.doc(window.db, "matchups", slug), {
+                globalCount1: gCount1,
+                globalCount2: gCount2,
+                lastGlobalSync: Date.now()
+            });
+
             startTicker(d.comments || []);
         }
     });
 
+    // Save to DB every 5 seconds
     setInterval(async () => {
         if (gCount1 > 0) {
             try {
@@ -209,6 +223,7 @@ layout: false
         localStorage.setItem('uCount2_' + slug, uCount2);
     }, 5000);
 
+    // Auto-counting
     setInterval(() => {
         let add1 = Math.floor(Math.random() * 50) + 20;
         let add2 = Math.floor(Math.random() * 50) + 20;
@@ -222,34 +237,23 @@ layout: false
         document.getElementById('count-2').innerText = gCount2.toLocaleString();
     }, 100); 
 
-    // --- UPDATED TICKER LOGIC (2 TO 9 MINUTES) ---
+    // Ticker
     let tickerIndex = 0;
     function startTicker(comments) {
         if(comments.length === 0) comments = [{user: "System", text: "Welcome to the feed!"}];
-        
-        // Show initial 3 comments immediately
         for(let i=0; i < Math.min(3, comments.length); i++) addTicker(comments[i]);
         tickerIndex = Math.min(3, comments.length) - 1;
-
-        // Start the random timer
         scheduleNextTicker(comments);
     }
-
     function scheduleNextTicker(comments) {
-        // Random time between 2 mins (120,000 ms) and 9 mins (540,000 ms)
-        const minMs = 120000;
-        const maxMs = 540000;
+        const minMs = 120000, maxMs = 540000;
         const randomDelay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
-
         setTimeout(() => {
             tickerIndex = (tickerIndex + 1) % comments.length;
             addTicker(comments[tickerIndex]);
-            
-            // Schedule the next one recursively
             scheduleNextTicker(comments);
         }, randomDelay);
     }
-
     function addTicker(c) {
         const box = document.getElementById('tickerContainer');
         const line = document.createElement('div');
@@ -258,8 +262,8 @@ layout: false
         box.appendChild(line);
         if(box.children.length > 3) box.removeChild(box.firstChild);
     }
-    // ------------------------------------------------
 
+    // Ratio Lines
     setInterval(() => {
         pos1 += (0.4 * dir1); pos2 += (0.6 * dir2);
         if (pos1 >= 60) { pos1 = 60; dir1 = -1; } if (pos1 <= 12) { pos1 = 12; dir1 = 1; }
@@ -274,6 +278,7 @@ layout: false
         document.getElementById('race-pct-2').style.bottom = "calc(" + pos2 + "% + 8px)";
     }, 100);
 
+    // Image Swap
     setInterval(() => {
         let card = Math.random() > 0.5 ? document.getElementById('card-1') : document.getElementById('card-2');
         let pool = card.id === 'card-1' ? leftPool : rightPool;
@@ -281,10 +286,14 @@ layout: false
 
         const anims = ['slideInLeft', 'slideInRight'];
         card.style.animation = anims[Math.floor(Math.random() * 2)] + ' 2s ease-out forwards';
-        setTimeout(() => { card.style.backgroundImage = `url('${pool[Math.floor(Math.random() * pool.length)]}')`; }, 1000);
+        setTimeout(() => { 
+            let nextImg = pool[Math.floor(Math.random() * pool.length)];
+            card.style.backgroundImage = `url('${nextImg}')`; 
+        }, 1000);
         setTimeout(() => card.style.animation = '', 2000);
     }, 720000); 
 
+    // Tap Interaction
     const colors = ['#FF3366', '#FF9933', '#FFD700', '#33FF57', '#00FA9A', '#00BFFF', '#8A2BE2', '#FF00FF', '#FF1493', '#00FFFF'];
     const emojiPaths = {
         love: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
