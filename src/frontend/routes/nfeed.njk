@@ -129,14 +129,11 @@ layout: false
     </div>
 
 <script>
-    // --- 1. AGGRESSIVE ZOOM PREVENTION ---
-    // This stops the double-tap zoom on mobile devices
+    // --- AGGRESSIVE ZOOM PREVENTION ---
     let lastTouchEnd = 0;
     document.addEventListener('touchend', function (event) {
         const now = (new Date()).getTime();
-        if (now - lastTouchEnd <= 300) {
-            event.preventDefault();
-        }
+        if (now - lastTouchEnd <= 300) { event.preventDefault(); }
         lastTouchEnd = now;
     }, false);
     document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
@@ -147,9 +144,7 @@ layout: false
 
     const username = sessionStorage.getItem('loggedInFan') || 'Anonymous';
 
-    // --- 2. UNIVERSAL COUNTER SETUP ---
-    let gCount1 = 5000;
-    let gCount2 = 5000;
+    let gCount1 = 5000, gCount2 = 5000;
     let uCount1 = parseInt(localStorage.getItem('uCount1_' + slug)) || 0;
     let uCount2 = parseInt(localStorage.getItem('uCount2_' + slug)) || 0;
     
@@ -157,10 +152,7 @@ layout: false
     let pos1 = 36, pos2 = 36;
     let dir1 = 1, dir2 = 1;
     
-    // Track taps to send in bulk to Firebase
-    let pendingTaps1 = 0;
-    let pendingTaps2 = 0;
-    let lastSyncedTime = Date.now();
+    let pendingTaps1 = 0, pendingTaps2 = 0;
 
     document.getElementById('user-1').innerText = uCount1.toLocaleString();
     document.getElementById('user-2').innerText = uCount2.toLocaleString();
@@ -182,13 +174,11 @@ layout: false
             if(d.leftTarget) document.getElementById('target-1').innerText = parseInt(d.leftTarget).toLocaleString();
             if(d.rightTarget) document.getElementById('target-2').innerText = parseInt(d.rightTarget).toLocaleString();
 
-            // Calculate Universal Catch-up
             gCount1 = d.globalCount1 || 5000;
             gCount2 = d.globalCount2 || 5000;
             
             if (d.lastGlobalSync) {
                 const secondsAway = Math.floor((Date.now() - d.lastGlobalSync) / 1000);
-                // If nobody was on the page for a while, simulate clicks (approx 3 per sec)
                 if (secondsAway > 10) {
                     gCount1 += (secondsAway * 3);
                     gCount2 += (secondsAway * 3);
@@ -202,9 +192,7 @@ layout: false
         }
     });
 
-    // --- 3. SAVE TO FIREBASE EVERY 5 SECONDS ---
     setInterval(async () => {
-        // Only update the DB if the numbers have changed
         if (gCount1 > 0) {
             try {
                 const matchupRef = window.doc(window.db, "matchups", slug);
@@ -213,21 +201,14 @@ layout: false
                     globalCount2: gCount2 + pendingTaps2,
                     lastGlobalSync: Date.now()
                 });
-                
-                // Reset pending taps
                 pendingTaps1 = 0;
                 pendingTaps2 = 0;
-                lastSyncedTime = Date.now();
             } catch(e) { console.log("Error syncing global count:", e); }
         }
-        
-        // Save user's personal taps to their specific device
         localStorage.setItem('uCount1_' + slug, uCount1);
         localStorage.setItem('uCount2_' + slug, uCount2);
-
     }, 5000);
 
-    // --- 4. AUTO-COUNTING (Races locally, syncs to DB above) ---
     setInterval(() => {
         let add1 = Math.floor(Math.random() * 50) + 20;
         let add2 = Math.floor(Math.random() * 50) + 20;
@@ -239,18 +220,36 @@ layout: false
         
         document.getElementById('count-1').innerText = gCount1.toLocaleString();
         document.getElementById('count-2').innerText = gCount2.toLocaleString();
-    }, 100); // Every 100ms
+    }, 100); 
 
-    // --- TICKER LOGIC ---
+    // --- UPDATED TICKER LOGIC (2 TO 9 MINUTES) ---
     let tickerIndex = 0;
     function startTicker(comments) {
         if(comments.length === 0) comments = [{user: "System", text: "Welcome to the feed!"}];
+        
+        // Show initial 3 comments immediately
         for(let i=0; i < Math.min(3, comments.length); i++) addTicker(comments[i]);
-        setInterval(() => {
+        tickerIndex = Math.min(3, comments.length) - 1;
+
+        // Start the random timer
+        scheduleNextTicker(comments);
+    }
+
+    function scheduleNextTicker(comments) {
+        // Random time between 2 mins (120,000 ms) and 9 mins (540,000 ms)
+        const minMs = 120000;
+        const maxMs = 540000;
+        const randomDelay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+
+        setTimeout(() => {
             tickerIndex = (tickerIndex + 1) % comments.length;
             addTicker(comments[tickerIndex]);
-        }, 3000);
+            
+            // Schedule the next one recursively
+            scheduleNextTicker(comments);
+        }, randomDelay);
     }
+
     function addTicker(c) {
         const box = document.getElementById('tickerContainer');
         const line = document.createElement('div');
@@ -259,8 +258,8 @@ layout: false
         box.appendChild(line);
         if(box.children.length > 3) box.removeChild(box.firstChild);
     }
+    // ------------------------------------------------
 
-    // --- RATIO LINES ---
     setInterval(() => {
         pos1 += (0.4 * dir1); pos2 += (0.6 * dir2);
         if (pos1 >= 60) { pos1 = 60; dir1 = -1; } if (pos1 <= 12) { pos1 = 12; dir1 = 1; }
@@ -275,7 +274,6 @@ layout: false
         document.getElementById('race-pct-2').style.bottom = "calc(" + pos2 + "% + 8px)";
     }, 100);
 
-    // --- GENTLE IMAGE SWAPPING ---
     setInterval(() => {
         let card = Math.random() > 0.5 ? document.getElementById('card-1') : document.getElementById('card-2');
         let pool = card.id === 'card-1' ? leftPool : rightPool;
@@ -285,9 +283,8 @@ layout: false
         card.style.animation = anims[Math.floor(Math.random() * 2)] + ' 2s ease-out forwards';
         setTimeout(() => { card.style.backgroundImage = `url('${pool[Math.floor(Math.random() * pool.length)]}')`; }, 1000);
         setTimeout(() => card.style.animation = '', 2000);
-    }, 720000); // 12 minutes
+    }, 720000); 
 
-    // --- TAPPING AND EMOJIS ---
     const colors = ['#FF3366', '#FF9933', '#FFD700', '#33FF57', '#00FA9A', '#00BFFF', '#8A2BE2', '#FF00FF', '#FF1493', '#00FFFF'];
     const emojiPaths = {
         love: 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z',
