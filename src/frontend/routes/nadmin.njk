@@ -124,7 +124,6 @@ layout: false
             pool2HTML += `<input type="text" id="p2-${id}-${i}" value="${data.rightPool && data.rightPool[i] ? data.rightPool[i] : ''}" placeholder="Img ${i+1}">`;
         }
 
-        // Render existing comments
         let commentsHTML = '';
         if(data.comments) {
             data.comments.forEach((c, i) => {
@@ -135,7 +134,6 @@ layout: false
             });
         }
 
-        // Dynamic container for new comments
         let newFieldsHTML = `
             <div id="new-comments-container-${id}"></div>
             <button class="btn-slot" onclick="addNewCommentSlot('${id}')">+ Add Message Slot</button>
@@ -187,7 +185,6 @@ layout: false
         list.appendChild(div);
     }
 
-    // --- NEW: Infinite Comment Slots ---
     function addNewCommentSlot(id) {
         const container = document.getElementById(`new-comments-container-${id}`);
         const row = document.createElement('div');
@@ -208,15 +205,16 @@ layout: false
     }
 
     async function saveMatchup(id) {
+        // FIX: Filter out empty images so they don't cause blank swaps
         let lp = [], rp = [];
         for(let i=0; i<10; i++) {
-            lp.push(document.getElementById(`p1-${id}-${i}`).value);
-            rp.push(document.getElementById(`p2-${id}-${i}`).value);
+            let v1 = document.getElementById(`p1-${id}-${i}`).value.trim();
+            let v2 = document.getElementById(`p2-${id}-${i}`).value.trim();
+            if(v1) lp.push(v1);
+            if(v2) rp.push(v2);
         }
 
         let updatedComments = [];
-        
-        // 1. Existing Comments
         let i = 0;
         while(document.getElementById(`c-user-${id}-${i}`)) {
             let u = document.getElementById(`c-user-${id}-${i}`).value;
@@ -225,7 +223,6 @@ layout: false
             i++;
         }
         
-        // 2. New Comments (Infinite)
         const newRows = document.querySelectorAll(`#new-comments-container-${id} .new-comment-row`);
         newRows.forEach(row => {
             let nu = row.querySelector('.new-cu').value;
