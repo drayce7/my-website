@@ -48,7 +48,7 @@ layout: false
         
         .checkbox-group { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
         .checkbox-group input { width: 20px; height: 20px; margin: 0; }
-        .checkbox-group label { margin: 0; color: #ef4444; }
+        .checkbox-group label { margin: 0; font-weight: bold; }
         
         .leaderboard-item { display: flex; justify-content: space-between; padding: 10px; background: #1f2937; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid #3b82f6; }
     </style>
@@ -160,7 +160,7 @@ layout: false
                     <div class="input-group"><label>Name</label><input type="text" id="rn-${id}" value="${data.rightName||''}"></div>
                     <div class="checkbox-group">
                         <input type="checkbox" id="lock-${id}" ${data.isLocked?'checked':''}>
-                        <label style="color:#ef4444;">Lock Right Side</label>
+                        <label style="color:#ef4444;">Lock Right Feed</label>
                     </div>
                     <div class="checkbox-group">
                         <input type="checkbox" id="verify-${id}" ${data.rightVerified?'checked':''}>
@@ -171,6 +171,11 @@ layout: false
                     <label style="font-size:12px; color:#9ca3af;">Right Image Pool (10)</label>
                     <div class="grid-10">${pool2HTML}</div>
                 </div>
+            </div>
+
+            <div class="checkbox-group" style="margin-top:20px; padding:10px; background:#111827; border-radius:8px;">
+                <input type="checkbox" id="matchup-lock-${id}" ${data.isMatchupLocked?'checked':''}>
+                <label style="color:#fbbf24;">🔒 Lock Matchup (Prevents Selection on Nselect)</label>
             </div>
 
             <div class="input-group" style="margin-top:15px;">
@@ -200,12 +205,11 @@ layout: false
     async function addNewMatchup() {
         const slug = prompt("Enter unique URL slug (e.g. weeknd-vs-drake):");
         if(!slug) return;
-        await window.setDoc(window.doc(window.db, "matchups", slug), { leftName: "Artist A", rightName: "Artist B", isLocked: false, rightVerified: false, comments: [] });
+        await window.setDoc(window.doc(window.db, "matchups", slug), { leftName: "Artist A", rightName: "Artist B", isLocked: false, rightVerified: false, isMatchupLocked: false, comments: [] });
         loadMatchups();
     }
 
     async function saveMatchup(id) {
-        // FIX: Filter out empty images so they don't cause blank swaps
         let lp = [], rp = [];
         for(let i=0; i<10; i++) {
             let v1 = document.getElementById(`p1-${id}-${i}`).value.trim();
@@ -241,6 +245,7 @@ layout: false
             rightPool: rp,
             isLocked: document.getElementById(`lock-${id}`).checked,
             rightVerified: document.getElementById(`verify-${id}`).checked,
+            isMatchupLocked: document.getElementById(`matchup-lock-${id}`).checked,
             comments: updatedComments
         });
         showToast();

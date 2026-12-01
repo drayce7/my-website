@@ -24,7 +24,7 @@ layout: false
         body { background: #0a1128; height: 100vh; font-family: 'Playfair Display', serif; padding: 20px; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
         h1 { color: #e2e8f0; font-family: 'Caveat', cursive; font-size: 42px; margin: 20px 0; text-align: center; }
         .matchup-list { width: 100%; max-width: 600px; display: flex; flex-direction: column; gap: 15px; padding-bottom: 50px; }
-        .matchup-card { background: rgba(17, 24, 39, 0.8); border: 2px solid rgba(226, 232, 240, 0.2); border-radius: 15px; padding: 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.2s; }
+        .matchup-card { background: rgba(17, 24, 39, 0.8); border: 2px solid rgba(226, 232, 240, 0.2); border-radius: 15px; padding: 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.2s; position: relative; }
         .matchup-card:hover { transform: scale(1.02); border-color: #3b82f6; }
         .artist { display: flex; flex-direction: column; align-items: center; width: 40%; }
         .artist img { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 3px solid #e2e8f0; margin-bottom: 10px; }
@@ -32,9 +32,11 @@ layout: false
         .vs { font-size: 28px; font-style: italic; color: #3b82f6; font-weight: bold; }
         .locked-icon { position: absolute; top: 10px; right: 15px; font-size: 20px; }
         .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-overlay.active { display: flex; }
         .modal-box { background: #111827; border: 2px solid #ef4444; padding: 30px; border-radius: 15px; max-width: 320px; text-align: center; }
         .modal-box h2 { color: #ef4444; font-family: 'Caveat', cursive; font-size: 32px; margin-bottom: 10px; }
-        .modal-box button { background: #ef4444; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+        .modal-box p { color: #94a3b8; font-size: 14px; margin-bottom: 20px; }
+        .modal-box button { background: #ef4444; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -44,7 +46,7 @@ layout: false
     <div class="modal-overlay" id="lockModal">
         <div class="modal-box">
             <h2>Locked</h2>
-            <p>Sorry, you do not have access.</p>
+            <p>Sorry, you do not have access to this matchup at the moment.</p>
             <button onclick="document.getElementById('lockModal').classList.remove('active')">Understood</button>
         </div>
     </div>
@@ -54,22 +56,42 @@ layout: false
         const snapshot = await window.getDocs(window.collection(window.db, "matchups"));
         const list = document.getElementById('matchupList');
         list.innerHTML = '';
-        if (snapshot.empty) { list.innerHTML = '<p style="color:white;">No matchups yet.</p>'; return; }
+        
+        if (snapshot.empty) { 
+            list.innerHTML = '<p style="color:white;">No matchups yet.</p>'; 
+            return; 
+        }
 
         snapshot.forEach(doc => {
             const data = doc.data();
             const card = document.createElement('div');
             card.className = 'matchup-card';
-            card.style.position = 'relative';
-            card.innerHTML = `
-                ${data.isLocked ? '<div class="locked-icon">🔒</div>' : ''}
-                <div class="artist"><img src="${data.leftImg || 'https://i.postimg.cc/k47Z4Y3F/pexels-photo-220453.jpg'}"><div class="artist-name">${data.leftName || 'A'}</div></div>
+            
+            // Show padlock if the matchup is locked
+            if (data.isMatchupLocked) {
+                card.innerHTML += '<div class="locked-icon">🔒</div>';
+            }
+
+            card.innerHTML += `
+                <div class="artist">
+                    <img src="${data.leftImg || 'https://i.postimg.cc/k47Z4Y3F/pexels-photo-220453.jpg'}">
+                    <div class="artist-name">${data.leftName || 'A'}</div>
+                </div>
                 <div class="vs">VS</div>
-                <div class="artist"><img src="${data.rightImg || 'https://i.postimg.cc/fyZ4Y3F3/pexels-photo-210241.jpg'}"><div class="artist-name">${data.rightName || 'B'}</div></div>
+                <div class="artist">
+                    <img src="${data.rightImg || 'https://i.postimg.cc/fyZ4Y3F3/pexels-photo-210241.jpg'}">
+                    <div class="artist-name">${data.rightName || 'B'}</div>
+                </div>
             `;
+            
             card.onclick = () => {
-                if (data.isLocked) document.getElementById('lockModal').classList.add('active');
-                else window.location.href = '/my-website/nfeed/?m=' + doc.id;
+                if (data.isMatchupLocked) {
+                    // Show Access Denied popup
+                    document.getElementById('lockModal').classList.add('active');
+                } else {
+                    // Allow entry
+                    window.location.href = '/my-website/nfeed/?m=' + doc.id;
+                }
             };
             list.appendChild(card);
         });
