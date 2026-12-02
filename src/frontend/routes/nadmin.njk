@@ -50,7 +50,8 @@ layout: false
         .checkbox-group input { width: 20px; height: 20px; margin: 0; }
         .checkbox-group label { margin: 0; font-weight: bold; }
         
-        .leaderboard-item { display: flex; justify-content: space-between; padding: 10px; background: #1f2937; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid #3b82f6; }
+        .leaderboard-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #1f2937; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid #3b82f6; gap: 10px; }
+        .user-photo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #3b82f6; color: white; display: flex; justify-content: center; align-items: center; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -75,6 +76,18 @@ layout: false
             <div id="matchupList"></div>
         </div>
 
+        <!-- REGISTERED USERS SECTION -->
+        <div class="card">
+            <details>
+                <summary>
+                    <span>👥 Registered Users (App Signups)</span>
+                </summary>
+                <div id="usersList" style="margin-top:15px;">
+                    <p style="color:#6b7280;">Loading...</p>
+                </div>
+            </details>
+        </div>
+
         <div class="card">
             <h2>🏆 Tap Leaderboard (Top 20)</h2>
             <div id="leaderboardList" style="margin-top:15px;">Loading...</div>
@@ -93,6 +106,7 @@ layout: false
         }
         loadMatchups();
         loadLeaderboard();
+        loadUsers();
     });
 
     async function saveGlobal() {
@@ -283,6 +297,47 @@ layout: false
             });
         } catch(e) {
             list.innerHTML = '<p style="color:#ef4444;">Failed to load leaderboard.</p>';
+        }
+    }
+
+    // --- LOAD REGISTERED USERS ---
+    async function loadUsers() {
+        const list = document.getElementById('usersList');
+        try {
+            const q = window.query(window.collection(window.db, "users"), window.orderBy("createdAt", "desc"));
+            const snapshot = await window.getDocs(q);
+            list.innerHTML = '';
+            
+            if (snapshot.empty) {
+                list.innerHTML = '<p style="color:#6b7280;">No users have signed up yet.</p>';
+                return;
+            }
+
+            snapshot.forEach(docSnap => {
+                const data = docSnap.data();
+                const div = document.createElement('div');
+                div.className = 'leaderboard-item';
+                div.style.borderLeftColor = '#8b5cf6';
+                
+                let avatarHTML = '';
+                if (data.photoUrl && data.photoUrl.trim() !== '') {
+                    avatarHTML = `<img src="${data.photoUrl.trim()}" class="user-photo">`;
+                } else {
+                    avatarHTML = `<div class="user-photo">${data.username.charAt(0).toUpperCase()}</div>`;
+                }
+
+                div.innerHTML = `
+                    ${avatarHTML}
+                    <div style="flex-grow:1;">
+                        <div style="font-weight:bold; color:#e2e8f0;">${data.username}</div>
+                        <div style="font-size:12px; color:#9ca3af;">${data.email}</div>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        } catch(e) {
+            list.innerHTML = '<p style="color:#ef4444;">Failed to load users.</p>';
+            console.log(e);
         }
     }
 </script>
