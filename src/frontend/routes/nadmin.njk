@@ -12,10 +12,10 @@ layout: false
     <title>Feed Admin</title>
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-      import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+      import { getFirestore, doc, getDoc, setDoc, collection, getDocs, deleteDoc, query, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
       const firebaseConfig = { apiKey: "AIzaSyBEqRVYykZiYnH6R1FdZDQ5XtkCRb5EsIw", authDomain: "clbomb.firebaseapp.com", projectId: "clbomb", storageBucket: "clbomb.firebasestorage.app", messagingSenderId: "515939060816", appId: "1:515939060816:web:8a68d9d5f40b02c9029555" };
       const app = initializeApp(firebaseConfig); const db = getFirestore(app);
-      window.db = db; window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc; window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc; window.query = query; window.orderBy = orderBy; window.limit = limit;
+      window.db = db; window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc; window.collection = collection; window.getDocs = getDocs; window.deleteDoc = deleteDoc; window.query = query; window.orderBy = orderBy; window.limit = limit; window.updateDoc = updateDoc;
       window.firebaseReady = true; window.dispatchEvent(new Event('firebaseLoaded'));
     </script>
     <style>
@@ -51,7 +51,8 @@ layout: false
         .checkbox-group label { margin: 0; font-weight: bold; }
         
         .leaderboard-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #1f2937; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid #3b82f6; gap: 10px; }
-        .user-photo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #3b82f6; color: white; display: flex; justify-content: center; align-items: center; font-weight: bold; }
+        .user-photo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #3b82f6; color: white; display: flex; justify-content: center; align-items: center; font-weight: bold; flex-shrink: 0; }
+        .btn-user-save { background: #10b981; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
     </style>
 </head>
 <body>
@@ -80,7 +81,7 @@ layout: false
         <div class="card">
             <details>
                 <summary>
-                    <span>👥 Registered Users (App Signups)</span>
+                    <span>👥 Registered Users (Manage Photos)</span>
                 </summary>
                 <div id="usersList" style="margin-top:15px;">
                     <p style="color:#6b7280;">Loading...</p>
@@ -300,7 +301,7 @@ layout: false
         }
     }
 
-    // --- LOAD REGISTERED USERS ---
+    // --- LOAD & EDIT REGISTERED USERS ---
     async function loadUsers() {
         const list = document.getElementById('usersList');
         try {
@@ -318,25 +319,53 @@ layout: false
                 const div = document.createElement('div');
                 div.className = 'leaderboard-item';
                 div.style.borderLeftColor = '#8b5cf6';
+                div.style.flexWrap = 'wrap'; // Allow wrapping for the input
                 
                 let avatarHTML = '';
                 if (data.photoUrl && data.photoUrl.trim() !== '') {
-                    avatarHTML = `<img src="${data.photoUrl.trim()}" class="user-photo">`;
+                    avatarHTML = `<img src="${data.photoUrl.trim()}" class="user-photo" id="u-img-${docSnap.id}">`;
                 } else {
-                    avatarHTML = `<div class="user-photo">${data.username.charAt(0).toUpperCase()}</div>`;
+                    avatarHTML = `<div class="user-photo" id="u-img-${docSnap.id}">${data.username.charAt(0).toUpperCase()}</div>`;
                 }
 
                 div.innerHTML = `
                     ${avatarHTML}
-                    <div style="flex-grow:1;">
+                    <div style="flex-grow:1; min-width:150px;">
                         <div style="font-weight:bold; color:#e2e8f0;">${data.username}</div>
                         <div style="font-size:12px; color:#9ca3af;">${data.email}</div>
+                    </div>
+                    <div style="display:flex; gap:5px; width:100%; margin-top:5px;">
+                        <input type="text" id="u-photo-${docSnap.id}" value="${data.photoUrl || ''}" placeholder="Paste Photo URL here..." style="flex-grow:1; padding:8px; font-size:12px;">
+                        <button class="btn-user-save" onclick="updateUserPhoto('${docSnap.id}')">Save</button>
                     </div>
                 `;
                 list.appendChild(div);
             });
         } catch(e) {
             list.innerHTML = '<p style="color:#ef4444;">Failed to load users.</p>';
+            console.log(e);
+        }
+    }
+
+    async function updateUserPhoto(id) {
+        const newUrl = document.getElementById(`u-photo-${id}`).value.trim();
+        try {
+            await window.updateDoc(window.doc(window.db, "users", id), { photoUrl: newUrl });
+            
+            // Update the visual avatar immediately
+            const imgEl = document.getElementById(`u-img-${id}`);
+            if (newUrl !== '') {
+                imgEl.outerHTML = `<img src="${newUrl}" class="user-photo" id="u-img-${id}">`;
+            } else {
+                // If cleared, revert to initial
+                const userDoc = await window.getDoc(window.doc(window.db, "users", id));
+                const initial = userDoc.data().username.charAt(0).toUpperCase();
+                imgEl.outerHTML = `<div class="user-photo" id="u-img-${id}">${initial}</div>`;
+            }
+            
+            showToast();
+        } catch(e) {
+            alert("Error updating photo.");
             console.log(e);
         }
     }

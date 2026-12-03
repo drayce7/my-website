@@ -13,7 +13,7 @@ layout: false
     <title>Exclusive Feed</title>
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-      import { getFirestore, doc, getDoc, setDoc, increment, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+      import { getFirestore, doc, getDoc, setDoc, increment, updateDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
       
       const firebaseConfig = { 
           apiKey: "AIzaSyBEqRVYykZiYnH6R1FdZDQ5XtkCRb5EsIw", 
@@ -27,7 +27,10 @@ layout: false
       const app = initializeApp(firebaseConfig); 
       window.db = getFirestore(app);
       window.doc = doc; window.getDoc = getDoc; window.setDoc = setDoc; window.increment = increment; window.updateDoc = updateDoc;
-      window.firebaseReady = true; window.dispatchEvent(new Event('firebaseLoaded'));
+      window.collection = collection; window.query = query; window.where = where; window.getDocs = getDocs;
+      
+      window.firebaseReady = true; 
+      window.dispatchEvent(new Event('firebaseLoaded'));
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
@@ -155,17 +158,11 @@ layout: false
     if (!slug) { window.location.href = '/my-website/nselect/'; }
 
     const username = sessionStorage.getItem('loggedInFan') || 'Anonymous';
-    const userPhoto = sessionStorage.getItem('loggedInUserPhoto') || '';
     const defaultImg = 'https://i.postimg.cc/k47Z4Y3F/pexels-photo-220453.jpg'; 
 
-    // --- SET USER PROFILE UI ---
+    // --- SET USER NAME ---
     document.getElementById('userName').innerText = username;
-    if(userPhoto && userPhoto.trim() !== '') {
-        document.getElementById('userAvatar').style.backgroundImage = `url('${userPhoto.trim()}')`;
-        document.getElementById('userAvatar').innerText = '';
-    } else {
-        document.getElementById('userAvatar').innerText = username.charAt(0).toUpperCase();
-    }
+    document.getElementById('userAvatar').innerText = username.charAt(0).toUpperCase(); // Default fallback
 
     let gCount1 = 5000, gCount2 = 5000;
     let uCount1 = parseInt(localStorage.getItem('uCount1_' + slug)) || 0;
@@ -181,6 +178,21 @@ layout: false
     document.getElementById('user-2').innerText = uCount2.toLocaleString();
 
     window.addEventListener('firebaseLoaded', async () => {
+        // --- FETCH LATEST USER PHOTO FROM DATABASE ---
+        try {
+            const q = window.query(window.collection(window.db, "users"), window.where("username", "==", username));
+            const userSnap = await window.getDocs(q);
+            if (!userSnap.empty) {
+                const userData = userSnap.docs[0].data();
+                if (userData.photoUrl && userData.photoUrl.trim() !== '') {
+                    const avatarEl = document.getElementById('userAvatar');
+                    avatarEl.style.backgroundImage = `url('${userData.photoUrl.trim()}')`;
+                    avatarEl.innerText = '';
+                }
+            }
+        } catch(e) { console.log("Error loading user photo:", e); }
+
+        // --- LOAD MATCHUP ---
         const snap = await window.getDoc(window.doc(window.db, "matchups", slug));
         if(snap.exists()) {
             const d = snap.data();
@@ -231,27 +243,22 @@ layout: false
         if(comments.length === 0) comments = [{user: "System", text: "Welcome to the feed!"}];
         
         function showNext() {
-            // Clear the slot
             const slot = document.getElementById('tickerSlot');
             slot.innerHTML = '';
             
-            // Create the new line
             const line = document.createElement('div');
             line.className = 'comment-line';
             line.innerHTML = `<span class="rainbow-username">${comments[tickerIndex].user}:</span> ${comments[tickerIndex].text}`;
             slot.appendChild(line);
             
-            // Move to next index
             tickerIndex = (tickerIndex + 1) % comments.length;
             
-            // Random delay between 2 to 9 minutes
             const minMs = 120000, maxMs = 540000;
             const randomDelay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
             
             setTimeout(showNext, randomDelay);
         }
         
-        // Start the loop immediately
         showNext();
     }
 
