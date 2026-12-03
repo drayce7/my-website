@@ -253,7 +253,7 @@ layout: false
             
             tickerIndex = (tickerIndex + 1) % comments.length;
             
-            const minMs = 120000, maxMs = 540000;
+            const minMs = 1000, maxMs = 7000;
             const randomDelay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
             
             setTimeout(showNext, randomDelay);
